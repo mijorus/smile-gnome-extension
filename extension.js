@@ -41,8 +41,9 @@ export default class SmileExtension extends Extension {
             return this.virtualKeyboard;
         }
 
-        let deviceType = Clutter.InputDeviceType.KEYBOARD_DEVICE;
-        this.virtualKeyboard = Clutter.get_default_backend().get_default_seat().create_virtual_device(deviceType);
+        const backend = global.stage.context?.get_backend() ?? Clutter.get_default_backend();
+        const seat = backend.get_default_seat();
+        this.virtualKeyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
 
         return this.virtualKeyboard;
     }
@@ -62,14 +63,18 @@ export default class SmileExtension extends Extension {
             }
 
             const t1 = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
-                this.getVirtualKeyboard().notify_keyval(Clutter.get_current_event_time(), Clutter.KEY_Control_L, Clutter.KeyState.RELEASED);
-                this.getVirtualKeyboard().notify_keyval(Clutter.get_current_event_time(), Clutter.KEY_Control_L, Clutter.KeyState.PRESSED);
-                this.getVirtualKeyboard().notify_keyval(Clutter.get_current_event_time(), Clutter.KEY_v, Clutter.KeyState.PRESSED);
+                const keyboard = this.getVirtualKeyboard();
+                const timeUs = Clutter.get_current_event_time() * 1000;
+                keyboard.notify_keyval(timeUs, Clutter.KEY_Control_L, Clutter.KeyState.RELEASED);
+                keyboard.notify_keyval(timeUs, Clutter.KEY_Control_L, Clutter.KeyState.PRESSED);
+                keyboard.notify_keyval(timeUs, Clutter.KEY_v, Clutter.KeyState.PRESSED);
             });
 
             const t2 = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
-                this.getVirtualKeyboard().notify_keyval(Clutter.get_current_event_time(), Clutter.KEY_Control_L, Clutter.KeyState.RELEASED);
-                this.getVirtualKeyboard().notify_keyval(Clutter.get_current_event_time(), Clutter.KEY_v, Clutter.KeyState.RELEASED);
+                const keyboard = this.getVirtualKeyboard();
+                const timeUs = Clutter.get_current_event_time() * 1000;
+                keyboard.notify_keyval(timeUs, Clutter.KEY_Control_L, Clutter.KeyState.RELEASED);
+                keyboard.notify_keyval(timeUs, Clutter.KEY_v, Clutter.KeyState.RELEASED);
             });
 
             this.timeouts.push(t1, t2);
@@ -79,7 +84,11 @@ export default class SmileExtension extends Extension {
     onNewWindowCreated(window) {
         if (window.get_gtk_application_id() === 'it.mijorus.smile'
             && window.get_title() === 'Smile') {
-            window.raise_and_make_recent();
+            if (window.raise_and_make_recent_on_workspace) {
+                window.raise_and_make_recent_on_workspace(window.get_workspace());
+            } else {
+                window.raise_and_make_recent();
+            }
             window.make_above();
         }
     }
